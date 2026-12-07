@@ -491,6 +491,69 @@ function addText(text, style, geo) {
   return el;
 }
 
+// Paint the square in the same stone colour as the chosen model (sampled from the top edge of the model).
+function paintingBackgroundColor(img) {
+  try {
+    const c = document.createElement("canvas");
+    const w = c.width = 40, h = c.height = Math.max(4, Math.round(40 * img.naturalHeight / img.naturalWidth));
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, w, h);
+    const strip = cx.getImageData(0, 0, w, Math.max(2, Math.round(h * 0.15))).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < strip.length; i += 4) { r += strip[i]; g += strip[i + 1]; b += strip[i + 2]; n++; }
+    const hex = v => Math.round(v / n).toString(16).padStart(2, "0");
+    return "#" + hex(r) + hex(g) + hex(b);
+  } catch (err) { return null; }
+}
+// A seamless plaster/stone grain in the model's colour, so the square reads as one stone with the model.
+function stoneTileFromColor(color) {
+  try {
+    const size = 256;
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = size;
+    const cx = tile.getContext("2d");
+    cx.fillStyle = color;
+    cx.fillRect(0, 0, size, size);
+    let seed = 7;
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // Soft, large blotches (drawn wrapped so the tile repeats without seams).
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * size, y = rand() * size, r = 18 + rand() * 46;
+      const light = rand() < 0.5;
+      const alpha = 0.05 + rand() * 0.07;
+      for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+        const g = cx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        g.addColorStop(0, light ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        cx.fillStyle = g;
+        cx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+    // Fine grain and a few light specks, like the carved plaster in the models.
+    const data = cx.getImageData(0, 0, size, size);
+    const px = data.data;
+    for (let i = 0; i < px.length; i += 4) {
+      let n = (rand() - 0.5) * 34;
+      if (rand() < 0.006) n += 70;
+      px[i] = Math.max(0, Math.min(255, px[i] + n));
+      px[i + 1] = Math.max(0, Math.min(255, px[i + 1] + n));
+      px[i + 2] = Math.max(0, Math.min(255, px[i + 2] + n));
+    }
+    cx.putImageData(data, 0, 0);
+    return { canvas: tile, widthFraction: 0.55 };
+  } catch (err) { return null; }
+}
+function tintShapeFromPainting(img) {
+  const shape = canvasEl.querySelector('.layer[data-type="shape"] .layer-shape');
+  if (!shape || !img.naturalWidth) return;
+  const color = paintingBackgroundColor(img);
+  const tile = color ? stoneTileFromColor(color) : null;
+  shape._stoneTile = tile;
+  if (tile) {
+    shape.style.background = (color || "#9c968a") + " url(" + tile.canvas.toDataURL("image/jpeg", 0.9) + ") left bottom / " + (tile.widthFraction * 100) + "% auto repeat";
+  } else if (color) shape.style.background = color;
+}
+
 function addPainting(src, geo) {
   if (!isRebuilding) pushUndo();
   const inner = document.createElement("div");
@@ -499,6 +562,7 @@ function addPainting(src, geo) {
   img.src = src;
   img.alt = "ציור";
   inner.appendChild(img);
+  img.addEventListener("load", () => tintShapeFromPainting(img));
 
   const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
   let width, height, left, top;
@@ -607,12 +671,20 @@ document.querySelectorAll(".painting-opt").forEach((btn) => {
 });
 
 document.getElementById("designer-upload").addEventListener("change", (e) => {
-  if (!canvasEl.querySelector('.layer[data-type="shape"]')) { e.target.value = ''; return; }
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    if (canvasEl.querySelector('.layer[data-type="shape"]')) addPainting(reader.result);
+    pushUndo();
+    isRebuilding = true;
+    try {
+      ensureGuidedSquare();
+      canvasEl.querySelectorAll('.layer[data-type="painting"]').forEach(layer => layer.remove());
+      addPainting(reader.result);
+    } finally { isRebuilding = false; }
+    updateEmptyHint();
+    scheduleDraftSave();
+    syncGuidedChoices();
   };
   reader.readAsDataURL(file);
   e.target.value = "";
@@ -731,8 +803,19 @@ async function exportDesignCanvas() {
     const type = layer.dataset.type;
 
     if (type === "shape") {
-      ctx.fillStyle = "#9c968a";
+      const shapeInner = layer.querySelector(".layer-shape");
+      ctx.fillStyle = shapeInner.style.backgroundColor || "#9c968a";
       ctx.fillRect(x, y, w, h);
+      const tile = shapeInner._stoneTile;
+      if (tile) {
+        const tw = w * tile.widthFraction, th = tw * tile.canvas.height / tile.canvas.width;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+        for (let ty = y + h; ty > y - th; ty -= th) {
+          for (let tx = x; tx < x + w; tx += tw) ctx.drawImage(tile.canvas, tx, ty - th, tw, th);
+        }
+        ctx.restore();
+      }
     } else if (type === "text") {
       const textEl = layer.querySelector(".layer-text");
       const fontSize = parseFloat(getComputedStyle(textEl).fontSize) * scale;
@@ -877,8 +960,22 @@ canvasEl.addEventListener('pointerdown', stopPaintingReveal, { capture: true });
 ['config-save', 'config-send', 'designer-clear'].forEach(id => {
   document.getElementById(id)?.addEventListener('click', stopPaintingReveal, { capture: true });
 });
+// Choosing a model (or uploading a painting) places it in a square amah-by-amah area.
+function ensureGuidedSquare() {
+  let shape = canvasEl.querySelector('.layer[data-type="shape"]');
+  if (!shape) {
+    shape = addShape('square');
+    if (frameLayerEl) {
+      const kind = frameLayerEl.querySelector('.layer-frame').className.match(/frame-(w+)/)[1];
+      frameLayerEl.remove();
+      frameLayerEl = null;
+      addFrame(kind);
+    }
+  }
+  return shape;
+}
 function setGuidedModel(model) {
-  if (!canvasEl.querySelector('.layer[data-type="shape"]')) return;
+  ensureGuidedSquare();
   stopPaintingReveal();
   const src = `images/paintings/${model}-painting.jpg`;
   const existing = canvasEl.querySelector('.layer[data-type="painting"]');
@@ -906,7 +1003,7 @@ function fitGuidedPainting(layer, img) {
   const ratio = img.naturalWidth / img.naturalHeight;
   const width = bounds.width;
   const height = width / ratio;
-  Object.assign(layer.style, { width: width + 'px', height: height + 'px', left: bounds.left + (bounds.width - width) / 2 + 'px', top: bounds.top + (bounds.height - height) / 2 + 'px' });
+  Object.assign(layer.style, { width: width + 'px', height: height + 'px', left: bounds.left + (bounds.width - width) / 2 + 'px', top: bounds.top + Math.max(0, bounds.height - height) + 'px' });
   scheduleDraftSave();
 }
 function fitPaintingsToShape() {
@@ -918,13 +1015,12 @@ function fitPaintingsToShape() {
 function syncGuidedChoices() {
   const shape = canvasEl.querySelector('.layer[data-type="shape"]');
   const upload = document.getElementById('designer-upload');
-  upload.disabled = !shape;
-  upload.closest('label').classList.toggle('is-disabled', !shape);
-  document.getElementById('painting-requires-shape').hidden = Boolean(shape);
+  upload.disabled = false;
+  upload.closest('label').classList.remove('is-disabled');
   document.querySelectorAll('[data-shape]').forEach(button => button.setAttribute('aria-pressed', String(Boolean(shape && shape.dataset.shapeKind === button.dataset.shape))));
   const painting = canvasEl.querySelector('.layer[data-type="painting"] img');
   document.querySelectorAll('[data-model]').forEach(button => {
-    button.disabled = !shape;
+    button.disabled = false;
     button.setAttribute('aria-pressed', String(Boolean(painting && painting.src.endsWith(`/${button.dataset.model}-painting.jpg`))));
   });
   const frame = canvasEl.querySelector('.layer-frame');

@@ -2549,3 +2549,11 @@ body { background-color: var(--surface); }
 .video-modal-close { position: absolute; top: 12px; right: 14px; z-index: 1; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .15); color: #fff; font-size: 30px; line-height: 1; cursor: pointer; }
 .video-modal-close:hover, .video-modal-close:focus-visible { background: rgba(255, 255, 255, .3); }
 body.video-open { overflow: hidden; }
+
+/* A portrait home photo: show the recommendation as a narrow upright card. */
+.is-carousel .testimonial-card.is-narrow { justify-self: center; width: min(100%, calc(min(484px, 56.25vw) * .75)); padding-inline: 22px; }
+.is-carousel .testimonial-card.is-narrow.is-long p { font-size: clamp(.95rem, 1.3vw, 1.05rem); }
+.testimonials-grid.is-carousel::before { transition: opacity .6s ease; }
+.testimonials-grid.is-carousel:has(.is-narrow.is-current) { background: transparent; }
+.testimonials-grid.is-carousel:has(.is-narrow.is-current)::before { opacity: 0; }
+.is-carousel .testimonial-card.is-narrow { border-radius: 14px; }
