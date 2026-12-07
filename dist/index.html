@@ -12,7 +12,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;600;700&family=David+Libre:wght@500;700&family=Assistant:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261207-2">
+  <link rel="stylesheet" href="styles.css?v=20261207-7">
   <link rel="stylesheet" href="designer-workspace.css?v=20261123-2">
   <link rel="stylesheet" href="gallery-layout.css?v=20261122-10">
   <link rel="icon" type="image/jpeg" href="images/temple.jpg">
@@ -92,18 +92,27 @@
       </div>
     </section>
 
-    <!-- VIDEO -->
-    <section class="section video-section" id="video" aria-label="סרטונים מהעבודה">
+    <!-- ABOUT + VIDEOS -->
+    <section class="section about-me" id="about-me" aria-labelledby="about-me-title">
       <div class="container">
-        <div class="video-thumbs">
-          <button class="video-thumb" type="button" data-video="videos/work-video.mp4?v=3" aria-label="הפעלת הסרטון">
-            <img src="images/video-poster.jpg?v=3" alt="" loading="lazy">
-            <span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
-          </button>
-          <button class="video-thumb" type="button" data-video="videos/jerusalem-video.mp4" aria-label="הפעלת הסרטון אם אשכחך ירושלים">
-            <img src="images/video-poster-2.jpg" alt="" loading="lazy">
-            <span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
-          </button>
+        <div class="about-me-layout">
+          <div class="about-me-text">
+            <h2 id="about-me-title">נעים להכיר, מרדכי ליברמן</h2>
+            <p>אני יוצר חריטה אומנותית בקיר, בעבודת יד, לזכר החורבן.</p>
+            <p>כל עבודה מתחילה בשיחה. אני מקשיב למה שחשוב לכם, בוחר יחד איתכם דגם וכיתוב, ובונה את העיצוב כך שיתאים לבית שלכם ולקיר שבכניסה.</p>
+            <p>את העבודה עצמה אני עושה בבית שלכם, ביד, בפטיש ובאזמל. כך הקיר הופך לפינה שכל מי שנכנס עוצר מולה, ומזכירה בכל יום את ירושלים ואת התקווה לבניין המקדש.</p>
+            <p class="about-me-signature"><span>שלכם,</span> <img src="images/signature-bronze.png" alt="מרדכי ליברמן"></p>
+          </div>
+          <div class="video-thumbs" id="video">
+            <button class="video-thumb" type="button" data-video="videos/work-video.mp4?v=3" aria-label="הפעלת הסרטון">
+              <img src="images/video-poster.jpg?v=3" alt="" loading="lazy">
+              <span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+            </button>
+            <button class="video-thumb" type="button" data-video="videos/jerusalem-video.mp4" aria-label="הפעלת הסרטון אם אשכחך ירושלים">
+              <img src="images/video-poster-2.jpg" alt="" loading="lazy">
+              <span class="video-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
