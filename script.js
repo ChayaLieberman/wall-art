@@ -1202,3 +1202,52 @@ if (processSection) {
     }
   }));
 }
+
+// Scroll reveal: each part of the page enters with its own gentle movement as it comes into view.
+(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const plan = [
+    ['#about-me .about-me-text', 'start'],
+    ['#about-me .video-thumb', 'end'],
+    ['#gallery .section-head', 'up'],
+    ['#catalog .catalog-card', 'zoom'],
+    ['#how-it-works .catalog-process-visual', 'up'],
+    ['#customize .section-head', 'up'],
+    ['#customize .designer', 'rise'],
+    ['#halacha .container > *', 'up'],
+    ['#recommendations .section-head', 'up'],
+    ['#recommendations .testimonials-grid', 'zoom'],
+    ['#contact .contact-layout > *', 'up']
+  ];
+  const items = [];
+  plan.forEach(([selector, kind]) => {
+    document.querySelectorAll(selector).forEach((el, i) => {
+      if (el.dataset.reveal) return;
+      el.dataset.reveal = kind;
+      el.style.setProperty('--reveal-delay', `${Math.min(i, 4) * 140}ms`);
+      items.push(el);
+    });
+  });
+  if (!items.length) return;
+  document.documentElement.classList.add('reveal-on');
+  // Check positions on scroll (throttled to animation frames) so nothing can stay hidden.
+  let pending = items.slice();
+  let queued = false;
+  function check() {
+    queued = false;
+    const limit = window.innerHeight * 0.94;
+    pending = pending.filter((el) => {
+      const box = el.getBoundingClientRect();
+      if (box.top < limit && box.bottom > 0) { el.classList.add('is-revealed'); return false; }
+      if (box.bottom <= 0) { el.classList.add('is-revealed'); return false; } // already scrolled past
+      return true;
+    });
+    if (!pending.length) { window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); }
+  }
+  function schedule() { if (!queued) { queued = true; requestAnimationFrame(check); setTimeout(() => { if (queued) check(); }, 120); } }
+  window.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule);
+  window.addEventListener('load', check);
+  check();
+  setTimeout(check, 400);
+})();
