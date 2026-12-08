@@ -2625,3 +2625,7 @@ body.video-open { overflow: hidden; }
 
 /* Smaller handwritten signature in the about section. */
 .about-me-layout .about-me-signature img { width: clamp(115px, 13vw, 145px); }
+
+/* Testimonial text near the top, so the carving below stays visible. */
+.is-carousel .testimonial-card.text-high { justify-content: flex-start; padding-top: clamp(46px, 8vw, 80px); }
+.is-carousel .testimonial-card.text-high p { font-weight: 600; color: #3f2f1f; }
