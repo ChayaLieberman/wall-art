@@ -2622,3 +2622,6 @@ body.video-open { overflow: hidden; }
 #halacha .halacha-specs .halacha-spec { padding: 26px 28px 24px; }
 #halacha .halacha-sources, #halacha .halacha-attribution { max-width: 1080px; }
 @media (max-width: 860px) { #halacha .halacha-specs .halacha-spec { padding: 20px 18px; } }
+
+/* Smaller handwritten signature in the about section. */
+.about-me-layout .about-me-signature img { width: clamp(115px, 13vw, 145px); }
