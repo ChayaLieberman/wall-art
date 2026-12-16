@@ -187,6 +187,7 @@ const emptyHint = document.getElementById("designer-empty-hint");
 
 let zIndexCounter = 1000; // shape/frame are pinned to low z-indexes (up to 900 for the glass frame); everything else starts safely above the highest frame tier so text and paintings always render on top of any frame
 let activeLayerEl = null;
+let wallPhoto = null;
 let frameLayerEl = null; // only one frame is ever on canvas; a new frame choice restyles it instead of adding another
 let currentTextStyle = "carve";
 let undoStack = [];
@@ -310,7 +311,11 @@ function attachDrag(el, resizeHandles, onResize, isBaseTier) {
       el.style.top = newTop + "px";
       if (onResize) onResize(newWidth, newHeight);
     }
-    if (el.dataset.type === 'shape') fitPaintingsToShape();
+    if (el.dataset.type === 'shape') {
+      fitPaintingsToShape();
+      refreshTextRelief();
+    }
+    if (el.dataset.type === 'text') updateTextRelief(el);
   });
 
   function endDrag(e) {
@@ -356,6 +361,10 @@ function createLayerShell(type, extraClass, innerEl, onResize, tierOrEditable) {
     if (el === frameLayerEl) frameLayerEl = null;
     if (el === activeLayerEl) activeLayerEl = null;
     el.remove();
+    if (type === 'shape') {
+      canvasEl.querySelector('.model-surface')?.remove();
+      refreshTextRelief();
+    }
     updateEmptyHint();
     scheduleDraftSave();
   });
@@ -434,21 +443,22 @@ function updateShapeDimensions(shape, width, height) {
   if (label) label.textContent = `${Math.round(widthCm)} × ${Math.round(heightCm)} ס״מ`;
 }
 
-document.querySelectorAll("[data-text-style]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const style = btn.dataset.textStyle;
-    currentTextStyle = style;
-    document.querySelectorAll("[data-text-style]").forEach((b) => b.classList.toggle("is-active", b === btn));
-    if (activeLayerEl && activeLayerEl.dataset.type === "text") {
-      pushUndo();
-      const inner = activeLayerEl.querySelector(".layer-text");
-      inner.classList.remove("style-carve", "style-raised");
-      inner.classList.add("style-" + style);
-      scheduleDraftSave();
-    }
-  });
-});
 
+function textStyleAt(x, y) {
+  const shape = canvasEl.querySelector('.model-surface') || canvasEl.querySelector('.layer[data-type="shape"]');
+  if (!shape) return 'carve';
+  const left = parseFloat(shape.style.left), top = parseFloat(shape.style.top);
+  return x >= left && x <= left + shape.offsetWidth && y >= top && y <= top + shape.offsetHeight ? 'raised' : 'carve';
+}
+function updateTextRelief(layer) {
+  const style = textStyleAt(parseFloat(layer.style.left) + layer.offsetWidth / 2, parseFloat(layer.style.top) + layer.offsetHeight / 2);
+  const inner = layer.querySelector('.layer-text');
+  inner.classList.toggle('style-raised', style === 'raised');
+  inner.classList.toggle('style-carve', style === 'carve');
+}
+function refreshTextRelief() {
+  canvasEl.querySelectorAll('.layer[data-type="text"]').forEach(updateTextRelief);
+}
 function addText(text, style, geo) {
   if (!isRebuilding) pushUndo();
   const inner = document.createElement("div");
@@ -482,6 +492,22 @@ function addText(text, style, geo) {
   el.style.left = left + "px";
   el.style.top = top + "px";
   inner.style.fontSize = Math.max(12, height * 0.42) + "px";
+  el.tabIndex = 0;
+  el.setAttribute('aria-label', 'כיתוב בהדמיה. השתמשו בחצים להזזה.');
+  el.addEventListener('focus', () => setActiveLayer(el));
+  el.addEventListener('keydown', event => {
+    const direction = arrowMoves[event.key];
+    if (event.target !== el || !direction) return;
+    event.preventDefault();
+    pushUndo();
+    const width = el.offsetWidth, height = el.offsetHeight;
+    const left = Math.min(canvasEl.clientWidth - width / 2, Math.max(-width / 2, parseFloat(el.style.left) + direction[0] * 8));
+    const top = Math.min(canvasEl.clientHeight - height / 2, Math.max(-height / 2, parseFloat(el.style.top) + direction[1] * 8));
+    el.style.left = left + 'px';
+    el.style.top = top + 'px';
+    updateTextRelief(el);
+    scheduleDraftSave();
+  });
 
   if (!geo && !isRebuilding) {
     setActiveLayer(el);
@@ -562,7 +588,8 @@ function addPainting(src, geo) {
   img.src = src;
   img.alt = "ציור";
   inner.appendChild(img);
-  img.addEventListener("load", () => tintShapeFromPainting(img));
+  const isModel = /(?:^|\/)images\/models\//.test(src);
+  if (!isModel) img.addEventListener("load", () => tintShapeFromPainting(img));
 
   const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
   let width, height, left, top;
@@ -573,13 +600,13 @@ function addPainting(src, geo) {
     left = (w - width) / 2; top = (h - height) / 2;
   }
 
-  const el = createLayerShell("painting", "", inner);
+  const el = createLayerShell("painting", isModel ? "model-surface" : "", inner);
   el.style.width = width + "px";
   el.style.height = height + "px";
   el.style.left = left + "px";
   el.style.top = top + "px";
 
-  if (!geo) {
+  if (!geo || isModel) {
     img.addEventListener("load", () => {
       fitGuidedPainting(el, img);
     });
@@ -662,10 +689,6 @@ document.querySelectorAll("[data-add]").forEach((btn) => {
   });
 });
 
-document.getElementById("designer-add-text").addEventListener("click", () => {
-  addText("", currentTextStyle);
-});
-
 document.querySelectorAll(".painting-opt").forEach((btn) => {
   btn.addEventListener("click", () => addPainting(btn.dataset.painting));
 });
@@ -698,9 +721,12 @@ function clearCanvasLayers() {
 }
 
 document.getElementById("designer-clear").addEventListener("click", () => {
-  if (!canvasEl.querySelector(".layer")) return;
+  if (!canvasEl.querySelector(".layer") && !wallPhoto) return;
   pushUndo();
   clearCanvasLayers();
+  ++wallRequest;
+  setWallPhoto(null);
+  wallStatus.textContent = '';
   scheduleDraftSave();
 });
 
@@ -729,17 +755,25 @@ function serializeLayer(el) {
 }
 
 function serializeCanvas() {
-  return [...canvasEl.querySelectorAll(".layer")].map(serializeLayer);
+  const layers = [...canvasEl.querySelectorAll(".layer")].map(serializeLayer);
+  if (wallPhoto) layers.unshift({ type: 'wall', src: wallPhoto });
+  return layers;
 }
 
 function rebuildCanvas(state) {
   isRebuilding = true;
   clearCanvasLayers();
+  setWallPhoto(state?.find(layer => layer.type === 'wall')?.src || null);
   (state || []).forEach((d) => {
     const geo = { left: d.left, top: d.top, width: d.width, height: d.height };
     if (d.type === "shape") addShape(d.kind, geo);
     else if (d.type === "text") addText(d.text, d.style, geo);
-    else if (d.type === "painting") addPainting(d.src, geo);
+    else if (d.type === "painting") {
+      const previousModel = d.src.match(/(?:^|\/)images\/paintings\/(tower-david|temple|kotel)-painting\.jpg$/);
+      const button = previousModel && document.querySelector(`[data-model="${previousModel[1]}"]`);
+      if (button) addPainting(guidedModelSource(button));
+      else addPainting(d.src.replace(/(images\/models\/tower-david-model)\.png$/, "$1.jpg"), geo);
+    }
     else if (d.type === "frame") addFrame(d.kind, geo, true);
   });
   isRebuilding = false;
@@ -773,14 +807,6 @@ function scheduleDraftSave() {
 
 
 
-(function loadDraftOnStart() {
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (err) { saved = null; }
-  if (saved && Array.isArray(saved) && saved.length) {
-    rebuildCanvas(saved);
-  }
-})();
-
 async function exportDesignCanvas() {
   const scale = 1200 / canvasEl.clientWidth;
   const outW = Math.round(canvasEl.clientWidth * scale);
@@ -789,12 +815,21 @@ async function exportDesignCanvas() {
   canvas.width = outW;
   canvas.height = outH;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#eee4d5";
   ctx.fillRect(0, 0, outW, outH);
+  if (wallPhoto) {
+    const photo = new Image();
+    photo.src = wallPhoto;
+    await photo.decode();
+    const cover = Math.max(outW / photo.width, outH / photo.height);
+    const width = photo.width * cover, height = photo.height * cover;
+    ctx.drawImage(photo, (outW - width) / 2, (outH - height) / 2, width, height);
+  }
 
   // Draw order matches the screen: glass frame above paintings, and text above everything.
   const drawRank = (el) => el.dataset.type === "text" ? 2 : (el.dataset.type === "frame" && el.querySelector(".frame-glass") ? 1 : 0);
   const layers = [...canvasEl.querySelectorAll(".layer")].sort((a, b) => drawRank(a) - drawRank(b));
+  const hasModelSurface = Boolean(canvasEl.querySelector(".model-surface"));
   for (const layer of layers) {
     const x = parseFloat(layer.style.left) * scale;
     const y = parseFloat(layer.style.top) * scale;
@@ -803,6 +838,7 @@ async function exportDesignCanvas() {
     const type = layer.dataset.type;
 
     if (type === "shape") {
+      if (hasModelSurface) continue;
       const shapeInner = layer.querySelector(".layer-shape");
       ctx.fillStyle = shapeInner.style.backgroundColor || "#9c968a";
       ctx.fillRect(x, y, w, h);
@@ -831,7 +867,7 @@ async function exportDesignCanvas() {
         ctx.shadowColor = "rgba(0,0,0,0.5)";
         ctx.shadowBlur = 3 * scale;
         ctx.shadowOffsetY = 2 * scale;
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = "#eee4d5";
         lines.forEach((line, i) => ctx.fillText(line, x + w / 2, startY + i * lineHeight));
         ctx.restore();
       } else {
@@ -901,7 +937,18 @@ document.getElementById('config-save').addEventListener('click', async () => {
 });
 const quoteStatus = document.getElementById('quote-status');
 const quoteSubject = 'בקשה להצעת מחיר - חריטה אומנותית בקיר';
-const quoteMessage = 'שלום מרדכי, עיצבתי הדמיה באתר ואשמח לקבל הצעת מחיר. תודה!';
+const quoteMessage = [
+  'שלום מרדכי,',
+  'עיצבתי הדמיה באתר ואשמח לקבל הצעת מחיר.',
+  '',
+  'הפרטים שלי (נא למלא):',
+  'שם: ',
+  'טלפון: ',
+  'עיר מגורים: ',
+  '',
+  'ההדמיה מצורפת לאימייל.',
+  'תודה!'
+].join('\r\n');
 const quoteMailto = 'mailto:mlib161461@gmail.com?subject=' + encodeURIComponent(quoteSubject) + '&body=' + encodeURIComponent(quoteMessage);
 document.getElementById('config-send').addEventListener('click', async () => {
   const button = document.getElementById('config-send');
@@ -913,7 +960,7 @@ document.getElementById('config-send').addEventListener('click', async () => {
     downloadDesign(blob);
     window.location.href = quoteMailto;
     quoteStatus.textContent = '';
-    alert('ההדמיה הורדה. פתחנו עבורכם אימייל מוכן — צרפו אליו את הקובץ שהורד ושלחו.');
+    alert('ההדמיה הורדה. פתחנו עבורכם אימייל מוכן — מלאו בו שם, טלפון ועיר מגורים, צרפו את הקובץ שהורד ושלחו.');
   } catch {
     quoteStatus.textContent = 'לא הצלחנו להכין את ההדמיה. נסו שוב או פנו דרך יצירת הקשר באתר.';
   } finally {
@@ -926,13 +973,6 @@ document.getElementById('config-send').addEventListener('click', async () => {
 // Guided choices use the existing layers, history and draft format.
 
 canvasEl.classList.add('advanced-open');
-document.querySelectorAll('.designer-category').forEach(category => {
-  category.addEventListener('toggle', () => {
-    if (category.open) document.querySelectorAll('.designer-category').forEach(other => {
-      if (other !== category) other.open = false;
-    });
-  });
-});
 function guidedChange(change) {
   pushUndo();
   isRebuilding = true;
@@ -941,26 +981,6 @@ function guidedChange(change) {
   scheduleDraftSave();
   syncGuidedChoices();
 }
-let paintingReveal = null;
-function stopPaintingReveal() {
-  paintingReveal?.cancel();
-  paintingReveal = null;
-}
-function revealPainting(layer, img) {
-  fitGuidedPainting(layer, img);
-  stopPaintingReveal();
-  if (!layer.isConnected || !img.naturalWidth || !img.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  paintingReveal = img.animate([
-    { clipPath: 'inset(0 0 100% 0)', filter: 'grayscale(1) contrast(1.8)', opacity: .3 },
-    { clipPath: 'inset(0 0 0% 0)', filter: 'grayscale(1) contrast(1.3)', opacity: .75, offset: .72 },
-    { clipPath: 'inset(0 0 0% 0)', filter: 'none', opacity: 1 }
-  ], { duration: 1100, easing: 'ease-in-out' });
-}
-canvasEl.addEventListener('pointerdown', stopPaintingReveal, { capture: true });
-['config-save', 'config-send', 'designer-clear'].forEach(id => {
-  document.getElementById(id)?.addEventListener('click', stopPaintingReveal, { capture: true });
-});
-// Choosing a model (or uploading a painting) places it in a square amah-by-amah area.
 function ensureGuidedSquare() {
   let shape = canvasEl.querySelector('.layer[data-type="shape"]');
   if (!shape) {
@@ -974,23 +994,29 @@ function ensureGuidedSquare() {
   }
   return shape;
 }
-function setGuidedModel(model) {
-  ensureGuidedSquare();
-  stopPaintingReveal();
-  const src = `images/paintings/${model}-painting.jpg`;
-  const existing = canvasEl.querySelector('.layer[data-type="painting"]');
-  if (existing) {
-    const img = existing.querySelector('img');
-    img.onload = () => revealPainting(existing, img);
-    img.src = src;
-    if (img.complete && img.naturalWidth) revealPainting(existing, img);
-  } else {
-    const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
-    const layer = addPainting(src, { left: w * .25, top: h * .24, width: w * .5, height: h * .4 });
-    const img = layer.querySelector('img');
-    img.onload = () => revealPainting(layer, img);
-    if (img.complete && img.naturalWidth) revealPainting(layer, img);
+function guidedModelSource(button) {
+  return button.querySelector('img').getAttribute('src');
+}
+function setGuidedModel(button) {
+  stopCarving();
+  const kind = button.dataset.model === 'jerusalem-rectangular' ? 'rect' : 'square';
+  let shape = canvasEl.querySelector('.layer[data-type="shape"]');
+  if (shape && shape.dataset.shapeKind !== kind) {
+    shape.remove();
+    shape = addShape(kind);
+    if (frameLayerEl) {
+      const frameKind = frameLayerEl.querySelector('.layer-frame').className.match(/frame-(\w+)/)[1];
+      frameLayerEl.remove();
+      frameLayerEl = null;
+      addFrame(frameKind);
+    }
   }
+  shape ||= kind === 'square' ? ensureGuidedSquare() : addShape(kind);
+  canvasEl.querySelectorAll('.layer[data-type="painting"]').forEach(layer => layer.remove());
+  shape.querySelector('.layer-shape').style.background = '';
+  addPainting(guidedModelSource(button));
+  refreshTextRelief();
+  animateShapeCarving(shape);
 }
 function fitGuidedPainting(layer, img) {
   if (!layer.isConnected || !img.naturalWidth) return;
@@ -1001,9 +1027,20 @@ function fitGuidedPainting(layer, img) {
     width: parseFloat(shape.style.width), height: parseFloat(shape.style.height)
   } : { left: 0, top: 0, width: w, height: h };
   const ratio = img.naturalWidth / img.naturalHeight;
-  const width = bounds.width;
-  const height = width / ratio;
-  Object.assign(layer.style, { width: width + 'px', height: height + 'px', left: bounds.left + (bounds.width - width) / 2 + 'px', top: bounds.top + Math.max(0, bounds.height - height) + 'px' });
+  const isModel = layer.classList.contains('model-surface');
+  const isStretchable = /\/images\/models\/empty-square-model\.jpg$/.test(img.src);
+  const maxWidth = isModel ? Math.min(bounds.width, w) : bounds.width;
+  const maxHeight = isModel ? Math.min(bounds.height, h) : bounds.height;
+  const width = isStretchable ? maxWidth : Math.min(maxWidth, maxHeight * ratio);
+  const height = isStretchable ? maxHeight : width / ratio;
+  let left = bounds.left + (bounds.width - width) / 2;
+  let top = bounds.top + (bounds.height - height) / (isModel ? 2 : 1);
+  if (isModel) {
+    left = Math.max(0, Math.min(left, w - width));
+    top = Math.max(0, Math.min(top, h - height));
+  }
+  Object.assign(layer.style, { width: width + 'px', height: height + 'px', left: left + 'px', top: top + 'px' });
+  if (isModel) refreshTextRelief();
   scheduleDraftSave();
 }
 function fitPaintingsToShape() {
@@ -1021,16 +1058,16 @@ function syncGuidedChoices() {
   const painting = canvasEl.querySelector('.layer[data-type="painting"] img');
   document.querySelectorAll('[data-model]').forEach(button => {
     button.disabled = false;
-    button.setAttribute('aria-pressed', String(Boolean(painting && painting.src.endsWith(`/${button.dataset.model}-painting.jpg`))));
+    button.setAttribute('aria-pressed', String(Boolean(painting && painting.src.endsWith("/" + guidedModelSource(button)))));
   });
   const frame = canvasEl.querySelector('.layer-frame');
   document.querySelectorAll('[data-frame]').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.frame === 'none' ? !frame : Boolean(frame && frame.classList.contains(`frame-${button.dataset.frame}`))));
+    button.setAttribute('aria-pressed', String(Boolean(frame && frame.classList.contains(`frame-${button.dataset.frame}`))));
   });
 }
-document.querySelectorAll('[data-model]').forEach(button => button.addEventListener('click', () => guidedChange(() => setGuidedModel(button.dataset.model))));
+document.querySelectorAll('[data-model]').forEach(button => button.addEventListener('click', () => guidedChange(() => setGuidedModel(button))));
 document.querySelectorAll('[data-frame]').forEach(button => button.addEventListener('click', () => guidedChange(() => {
-  if (button.dataset.frame === 'none') {
+  if (button.getAttribute('aria-pressed') === 'true') {
     canvasEl.querySelectorAll('.layer[data-type="frame"]').forEach(layer => layer.remove());
     frameLayerEl = null;
   } else addFrame(button.dataset.frame);
@@ -1060,6 +1097,12 @@ function animateShapeCarving(shape) {
   const swing = overlay.querySelector('.carving-swing');
   const inner = shape.querySelector('.layer-shape');
   const originalClip = inner.style.clipPath;
+  const painting = canvasEl.querySelector('.layer[data-type="painting"] img');
+  const paintingAnimation = painting?.animate([
+    { opacity: 0, offset: 0 },
+    { opacity: 0, offset: .48 },
+    { opacity: 1, offset: 1 }
+  ], { duration: 3100, fill: 'both' });
   const clipId = `carving-reveal-${++carvingSequence}`;
   const defs = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   defs.setAttribute('width', '0');
@@ -1076,6 +1119,7 @@ function animateShapeCarving(shape) {
     stopped = true;
     cancelAnimationFrame(frameId);
     animations.forEach(animation => animation.cancel());
+    paintingAnimation?.cancel();
     inner.style.clipPath = originalClip;
     overlay.remove();
     if (stopCarving === clean) stopCarving = () => {};
@@ -1158,6 +1202,143 @@ document.querySelectorAll('[data-shape]').forEach(button => button.addEventListe
 })));
 new MutationObserver(syncGuidedChoices).observe(canvasEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'class'] });
 ensureFrameSpacing();
+
+
+const wallUpload = document.getElementById('designer-wall-upload');
+const wallRemove = document.getElementById('designer-wall-remove');
+const wallStatus = document.getElementById('designer-wall-status');
+function setWallPhoto(image) {
+  wallPhoto = image;
+  canvasEl.style.backgroundImage = image ? `url("${image}")` : '';
+  wallRemove.hidden = !image;
+}
+let wallRequest = 0;
+wallUpload.addEventListener('change', async () => {
+  const file = wallUpload.files[0];
+  if (!file) return;
+  wallUpload.value = '';
+  const request = ++wallRequest;
+  const url = URL.createObjectURL(file);
+  wallStatus.textContent = 'טוען תמונת קיר…';
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (request !== wallRequest) return;
+    const photo = document.createElement('canvas');
+    const scale = Math.min(1, 1440 / Math.max(image.width, image.height));
+    photo.width = Math.max(1, Math.round(image.width * scale));
+    photo.height = Math.max(1, Math.round(image.height * scale));
+    const ctx = photo.getContext('2d');
+    ctx.fillStyle = '#eee4d5';
+    ctx.fillRect(0, 0, photo.width, photo.height);
+    ctx.drawImage(image, 0, 0, photo.width, photo.height);
+    pushUndo();
+    setWallPhoto(photo.toDataURL('image/jpeg', .86));
+    scheduleDraftSave();
+    wallStatus.textContent = 'תמונת הקיר נוספה להדמיה.';
+  } catch {
+    if (request === wallRequest) wallStatus.textContent = 'לא הצלחנו לפתוח את התמונה. נסו קובץ JPG או PNG.';
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+});
+wallRemove.addEventListener('click', () => {
+  ++wallRequest;
+  pushUndo();
+  setWallPhoto(null);
+  scheduleDraftSave();
+  wallStatus.textContent = 'הקיר הרגיל חזר להדמיה.';
+  wallUpload.focus();
+});
+
+const stepButtons = [...document.querySelectorAll('[data-design-step]')];
+const nextDesignStep = document.getElementById('design-next');
+const nextLabels = [
+  'ממשיכים לבחירת דגם',
+  'ממשיכים לבחירת כיתוב',
+  'ממשיכים לבחירת מסגרת'
+];
+let designStep = 0;
+let lastVisitedStep = 0;
+function showDesignStep(index, focusHeading = true) {
+  designStep = index;
+  lastVisitedStep = Math.max(lastVisitedStep, index);
+  setPenPlacement(false);
+  stepButtons.forEach((button, step) => {
+    button.disabled = step > lastVisitedStep;
+    if (step === index) button.setAttribute('aria-current', 'step');
+    else button.removeAttribute('aria-current');
+    document.getElementById(button.getAttribute('aria-controls')).hidden = step !== index;
+  });
+  nextDesignStep.hidden = index === stepButtons.length - 1;
+  nextDesignStep.firstElementChild.textContent = nextLabels[index] || '';
+  if (focusHeading) document.querySelector(`#design-step-${index} h3`).focus();
+}
+stepButtons.forEach((button, index) => button.addEventListener('click', () => showDesignStep(index)));
+nextDesignStep.addEventListener('click', () => {
+  if (designStep < stepButtons.length - 1) showDesignStep(designStep + 1);
+});
+
+const penButton = document.getElementById('designer-add-text');
+let penPoint;
+function setPenPlacement(enabled) {
+  penButton.setAttribute('aria-pressed', String(enabled));
+  canvasEl.classList.toggle('placing-text', enabled);
+  if (enabled) movePen(canvasEl.clientWidth / 2, canvasEl.clientHeight / 2);
+}
+function movePen(x, y) {
+  penPoint = {
+    x: Math.max(0, Math.min(canvasEl.clientWidth, x)),
+    y: Math.max(0, Math.min(canvasEl.clientHeight, y))
+  };
+  canvasEl.style.setProperty('--pen-x', penPoint.x + 'px');
+  canvasEl.style.setProperty('--pen-y', penPoint.y + 'px');
+}
+canvasEl.addEventListener('pointermove', event => {
+  if (!canvasEl.classList.contains('placing-text') || event.pointerType === 'touch') return;
+  const bounds = canvasEl.getBoundingClientRect();
+  movePen(event.clientX - bounds.left, event.clientY - bounds.top);
+});
+function placeText(x, y) {
+  const height = Math.min(canvasEl.clientHeight, Math.max(40, canvasEl.clientHeight * .11));
+  const width = Math.min(canvasEl.clientWidth * .5, height * 4.06);
+  const layer = addText('', textStyleAt(x, y), { left: x - width / 2, top: y - height / 2, width, height });
+  setPenPlacement(false);
+  setActiveLayer(layer);
+  enterEditMode(layer.querySelector('.layer-text'), false);
+}
+penButton.addEventListener('click', () => {
+  const enabled = penButton.getAttribute('aria-pressed') !== 'true';
+  setPenPlacement(enabled);
+  if (enabled) canvasEl.focus();
+});
+canvasEl.addEventListener('click', event => {
+  if (!canvasEl.classList.contains('placing-text')) return;
+  const bounds = canvasEl.getBoundingClientRect();
+  placeText(event.clientX - bounds.left, event.clientY - bounds.top);
+});
+const arrowMoves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+canvasEl.addEventListener('keydown', event => {
+  if (event.target !== canvasEl || !canvasEl.classList.contains('placing-text')) return;
+  const direction = arrowMoves[event.key];
+  if (direction) movePen(penPoint.x + direction[0] * 12, penPoint.y + direction[1] * 12);
+  else if (event.key === 'Enter') placeText(penPoint.x, penPoint.y);
+  else if (event.key === 'Escape') {
+    setPenPlacement(false);
+    penButton.focus();
+  } else return;
+  event.preventDefault();
+});
+showDesignStep(0, false);
+
+(function loadDraftOnStart() {
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (err) { saved = null; }
+  if (saved && Array.isArray(saved) && saved.length) {
+    rebuildCanvas(saved);
+  }
+})();
 
 // Reveal gallery works gently as they enter the viewport.
 const galleryGrid = document.querySelector('.featured-gallery .gallery-grid');

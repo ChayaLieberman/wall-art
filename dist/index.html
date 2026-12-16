@@ -12,7 +12,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;600;700&family=David+Libre:wght@500;700&family=Assistant:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261208-3">
+  <link rel="stylesheet" href="styles.css?v=20261216-1">
   <link rel="stylesheet" href="designer-workspace.css?v=20261123-2">
   <link rel="stylesheet" href="gallery-layout.css?v=20261122-10">
   <link rel="icon" type="image/jpeg" href="images/temple.jpg">
@@ -245,75 +245,47 @@
           <div class="designer-canvas-wrap">
             <div class="designer-wall-preview">
               <button type="button" class="btn-clear canvas-clear-button" id="designer-clear">נקה הכל</button>
-              <div class="designer-canvas" id="designer-canvas">
-                <p class="designer-empty-hint" id="designer-empty-hint">התחילו מבחירת דגם &larr;</p>
+              <div class="designer-canvas" id="designer-canvas" tabindex="-1" aria-label="הדמיית הקיר">
+                <p class="designer-empty-hint" id="designer-empty-hint"></p>
               </div>
-            </div>
-            <div class="designer-preview-actions">
-              <div class="config-actions">
-                <button type="button" class="btn-clear" id="config-save"><svg width="18" height="18" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true" focusable="false">
-                    <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
-                  </svg><span>הורדת ההדמיה</span></button>
-                <button type="button" class="btn btn-primary" id="config-send">לקבלת הצעת מחיר ←</button>
-              </div>
-              <p id="quote-status" role="status" aria-live="polite"></p>
-              <p class="config-disclaimer">* כלי הדמיה חופשי לתכנון ראשוני בלבד. העבודה
-                בפועל נעשית ביד ועשויה להיות שונה מההדמיה.</p>
             </div>
           </div>
 
           <div class="designer-controls">
-            <div class="designer-accordion">
-              <details class="designer-category" name="designer-options" open>
-                <summary><span class="category-number">01</span><span>דגם</span><span class="category-toggle"
-                    aria-hidden="true"></span></summary>
-                <div class="category-content">
-                  <p class="designer-hint" id="painting-requires-shape">בחרו דגם, והוא יופיע בהדמיה בתוך ריבוע אמה על
-                    אמה.</p>
-                  <div class="model-options">
-                    <button type="button" class="model-option" data-model="tower-david" aria-pressed="false"><img
-                        src="images/paintings/tower-david-painting.jpg" alt="" loading="lazy"><span>מגדל
-                        דוד</span></button>
-                    <button type="button" class="model-option" data-model="temple" aria-pressed="false"><img
-                        src="images/paintings/temple-painting.jpg" alt="" loading="lazy"><span>בית המקדש</span></button>
-                    <button type="button" class="model-option" data-model="kotel" aria-pressed="false"><img
-                        src="images/paintings/kotel-painting.jpg" alt="" loading="lazy"><span>הכותל</span></button>
-                    <button type="button" class="model-option" data-model="temple-jerusalem" aria-pressed="false"><img
-                        src="images/paintings/temple-jerusalem-painting.jpg" alt="" loading="lazy"><span>בית המקדש
-                        וירושלים</span></button>
-                  </div><label class="upload-label designer-upload-button"><input type="file" id="designer-upload"
-                      accept="image/*" aria-label="העלאת ציור משלכם"><svg width="18" height="18" viewBox="0 0 24 24"
-                      fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-                      stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5" />
-                    </svg><span>העלאת ציור משלכם</span></label>
-                </div>
-              </details>
-              <details class="designer-category" name="designer-options">
-                <summary><span class="category-number">02</span><span>כיתוב</span><span class="category-toggle"
-                    aria-hidden="true"></span></summary>
-                <div class="category-content text-controls">
-                  <span class="text-controls-label" id="text-style-label">סגנון הכיתוב</span>
-                  <div class="btn-row" id="text-style-options" role="group" aria-labelledby="text-style-label">
-                    <button type="button" class="chip chip-labeled is-active" data-text-style="carve">חרוט<span
-                        class="chip-sub">(צבע הטיח)</span></button>
-                    <button type="button" class="chip chip-labeled" data-text-style="raised">בולט<span
-                        class="chip-sub">(צבע הקיר)</span></button>
-                  </div>
-                  <button type="button" class="btn btn-primary" id="designer-add-text"><span aria-hidden="true">+</span>
-                    הוספת כיתוב</button>
-                  <p class="designer-hint">הוסיפו כיתוב, הקלידו את המילים שלכם<br>וגררו למקום הרצוי בהדמיה.</p>
-                </div>
-              </details>
-              <details class="designer-category" name="designer-options">
-                <summary><span class="category-number">03</span><span>מסגרת</span><span class="category-toggle"
-                    aria-hidden="true"></span></summary>
-                <div class="category-content">
+            <nav class="design-steps" aria-label="שלבי העיצוב">
+<button type="button" data-design-step="0" aria-controls="design-step-0" aria-current="step">בואו נתחיל</button>
+<button type="button" data-design-step="1" aria-controls="design-step-1" disabled>דגם</button>
+<button type="button" data-design-step="2" aria-controls="design-step-2" disabled>כיתוב</button>
+<button type="button" data-design-step="3" aria-controls="design-step-3" disabled>מסגרת</button>
+            </nav>
+            <div class="design-panel" id="design-step-0">
+              <h3 tabindex="-1">על איזה קיר תעצבו?</h3>
+              <p>העלו תמונה של הקיר בבית כדי לראות עליו את העיצוב. אפשר גם להמשיך עם הקיר שמופיע בהדמיה.</p>
+              <label class="upload-label designer-upload-button design-file"><input type="file" id="designer-wall-upload" accept="image/*"><span>העלאת תמונת קיר</span></label>
+              <button type="button" class="btn-clear" id="designer-wall-remove" hidden>חזרה לקיר רגיל</button>
+              <p id="designer-wall-status" role="status"></p>
+            </div>
+            <div class="design-panel" id="design-step-1" hidden>
+              <h3 tabindex="-1">בחרו את הדגם שאתם אוהבים</h3>
+              <div class="model-options">
+<button type="button" class="model-option" data-model="tower-david" aria-pressed="false"><img src="images/models/tower-david-model.jpg" alt=""><span>מגדל דוד</span></button>
+<button type="button" class="model-option" data-model="temple" aria-pressed="false"><img src="images/models/temple-model.jpg" alt=""><span>בית המקדש</span></button>
+<button type="button" class="model-option" data-model="kotel" aria-pressed="false"><img src="images/models/kotel-model.jpg" alt=""><span>הכותל</span></button>
+<button type="button" class="model-option" data-model="jerusalem-square" aria-pressed="false"><img src="images/models/jerusalem-square-model.jpg" alt=""><span>ירושלים — ריבוע</span></button>
+<button type="button" class="model-option" data-model="jerusalem-rectangular" aria-pressed="false"><img src="images/models/jerusalem-rectangular-model.jpg" alt=""><span>ירושלים — מלבן</span></button>
+<button type="button" class="model-option" data-model="empty-square" aria-pressed="false"><img src="images/models/empty-square-model.jpg" alt=""><span>חלק</span></button>
+              </div>
+              <label class="upload-label designer-upload-button design-file"><input type="file" id="designer-upload" accept="image/*"><span>העלאת ציור משלכם</span></label>
+            </div>
+            <div class="design-panel" id="design-step-2" hidden>
+              <h3 tabindex="-1">הוסיפו מילים משלכם</h3>
+              <p>בחרו את העט, לחצו במקום הרצוי בקיר והקלידו. בתוך הדגם הכיתוב בולט ומחוץ לו הוא חרוט. גררו את הכיתוב כדי לשנות את מיקומו וסגנונו.</p>
+              <button type="button" class="btn btn-primary" id="designer-add-text" aria-pressed="false"><span aria-hidden="true">✎</span> מיקום כיתוב על הקיר</button>
+              <p>במקלדת, מקמו עם החצים ואשרו ב־Enter.</p>
+            </div>
+            <div class="design-panel" id="design-step-3" hidden>
+              <h3 tabindex="-1">בחרו מסגרת</h3>
                   <div class="frame-options">
-                    <button class="frame-option" type="button" data-frame="none" aria-pressed="false"><span
-                        class="frame-swatch swatch-none" aria-hidden="true"></span>ללא מסגרת</button>
                     <button class="frame-option" type="button" data-frame="carve" aria-pressed="false"><span
                         class="frame-swatch swatch-carve" aria-hidden="true"></span>חריטה</button>
                     <button class="frame-option" type="button" data-frame="led" aria-pressed="false"><span
@@ -323,11 +295,23 @@
                     <button class="frame-option" type="button" data-frame="glass" aria-pressed="false"><span
                         class="frame-swatch swatch-glass" aria-hidden="true"></span>חיפוי זכוכית</button>
                   </div>
-                </div>
-              </details>
+            <div class="design-finish">
+              <div class="config-actions">
+                <button type="button" class="btn-clear" id="config-save"><svg width="18" height="18" viewBox="0 0 24 24"
+                    fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+                    aria-hidden="true" focusable="false">
+                    <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
+                  </svg><span>הורדת ההדמיה</span></button>
+                <button type="button" class="design-next" id="config-send">לקבלת הצעת מחיר</button>
+              </div>
+              <p id="quote-status" role="status" aria-live="polite"></p>
             </div>
+            </div>
+            <button type="button" class="design-next" id="design-next"><span></span></button>
           </div>
 
+          <p class="config-disclaimer">* כלי הדמיה חופשי לתכנון ראשוני בלבד. העבודה
+            בפועל נעשית ביד ועשויה להיות שונה מההדמיה.</p>
         </div>
       </div>
     </section>
@@ -491,7 +475,7 @@
     <button class="video-modal-close" type="button" aria-label="סגירת הסרטון">&times;</button>
     <video controls playsinline></video>
   </div>
-  <script src="script.js?v=20261207-7"></script>
+  <script src="script.js?v=20261216-1"></script>
 </body>
 
 </html>
