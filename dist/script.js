@@ -123,7 +123,7 @@ lightboxStage.addEventListener("pointerleave", endPointer);
   const deck = region.querySelector('.testimonials-grid');
   const slides = [...deck.querySelectorAll('.testimonial-card')];
   const dots = [...region.querySelectorAll('[data-testimonial]')];
-  const ROTATE_SECONDS = 7;
+  const ROTATE_SECONDS = 9;
   let index = 0;
   let pageTurn;
   let shownFor = 0; // seconds the current recommendation has been on screen
