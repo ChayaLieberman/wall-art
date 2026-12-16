@@ -125,14 +125,34 @@ lightboxStage.addEventListener("pointerleave", endPointer);
   const dots = [...region.querySelectorAll('[data-testimonial]')];
   const ROTATE_SECONDS = 7;
   let index = 0;
+  let pageTurn;
   let shownFor = 0; // seconds the current recommendation has been on screen
   function show(next) {
-    index = (next + slides.length) % slides.length;
+    const outgoing = slides[index];
+    const target = (next + slides.length) % slides.length;
+    if (target === index && outgoing.classList.contains('is-current')) {
+      shownFor = 0;
+      return;
+    }
+    pageTurn?.cancel();
+    slides.forEach(slide => slide.classList.remove('is-outgoing'));
+    const turnPage = outgoing.classList.contains('is-current') &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (turnPage) outgoing.classList.add('is-outgoing');
+    index = target;
     slides.forEach((slide, i) => {
       slide.classList.toggle('is-current', i === index);
       slide.setAttribute('aria-hidden', String(i !== index));
     });
     dots.forEach((dot, i) => dot.setAttribute('aria-current', String(i === index)));
+    if (turnPage) {
+      pageTurn = slides[index].animate([
+        { clipPath: 'polygon(0 0, 0 0, 0 100%, 0 100%)' },
+        { clipPath: 'polygon(0 0, 58% 0, 71% 100%, 0 100%)', offset: .6 },
+        { clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)' }
+      ], { duration: 570, easing: 'ease-in-out' });
+      pageTurn.onfinish = () => outgoing.classList.remove('is-outgoing');
+    }
     shownFor = 0;
   }
   deck.classList.add('is-carousel');
