@@ -38,3 +38,30 @@
     inset: 0;
   }
 }
+
+/* Jerusalem walls: a second landscape work, two tiles wide on desktop. */
+.featured-gallery .gallery-grid .gallery-item[data-full="images/jerusalem-walls.jpg"] {
+  align-self: center;
+  aspect-ratio: 2 / 1;
+}
+.featured-gallery .gallery-grid .gallery-item[data-full="images/jerusalem-walls.jpg"] img {
+  object-fit: cover;
+}
+@media (min-width: 761px) {
+  .featured-gallery .gallery-grid .gallery-item[data-full="images/jerusalem-walls.jpg"] {
+    grid-column: span 2;
+    /* Both landscape works share this row, so this one sets its height: two tiles plus the gap. */
+    aspect-ratio: 2.08 / 1;
+    align-self: start;
+  }
+  .featured-gallery .gallery-grid .gallery-item[data-full="images/jerusalem-walls.jpg"] img {
+    position: absolute;
+    inset: 0;
+  }
+  /* The last work stands alone in its row: center it at the size of one tile. */
+  .featured-gallery .gallery-grid .gallery-item[data-full="images/rabbi-ovadia-yosef.png"] {
+    grid-column: 2 / span 2;
+    justify-self: center;
+    width: calc(50% - 10px);
+  }
+}
