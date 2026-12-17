@@ -148,12 +148,12 @@
           <figure class="gallery-item" data-full="images/tower-david-catalog-hd.png">
             <img src="images/tower-david-catalog-hd.png" alt="דגם מגדל דוד" loading="lazy">
           </figure>
-          <figure class="gallery-item" data-full="images/jerusalem-built.png">
-            <img src="images/jerusalem-built-wide.jpg" alt="ירושלים הבנויה — חריטה עם הכיתוב אם אשכחך ירושלים"
+          <figure class="gallery-item" data-full="images/jerusalem-walls.jpg">
+            <img src="images/jerusalem-walls-wide.jpg?v=20261217" alt="חומות ירושלים ומגדל דוד — חריטה עם מסגרת והכיתוב אם אשכחך ירושלים"
               loading="lazy">
           </figure>
-          <figure class="gallery-item" data-full="images/jerusalem-walls.jpg">
-            <img src="images/jerusalem-walls-wide.jpg" alt="חומות ירושלים ומגדל דוד — חריטה עם מסגרת והכיתוב אם אשכחך ירושלים"
+          <figure class="gallery-item" data-full="images/jerusalem-built.png">
+            <img src="images/jerusalem-built-wide.jpg" alt="ירושלים הבנויה — חריטה עם הכיתוב אם אשכחך ירושלים"
               loading="lazy">
           </figure>
           <figure class="gallery-item" data-full="images/tower-david-carved-frame.jpg">
@@ -266,6 +266,16 @@
               <h3 tabindex="-1">על איזה קיר תעצבו?</h3>
               <p>העלו תמונה של הקיר בבית כדי לראות עליו את העיצוב. אפשר גם להמשיך עם הקיר שמופיע בהדמיה.</p>
               <label class="upload-label designer-upload-button design-file"><input type="file" id="designer-wall-upload" accept="image/*"><span>העלאת תמונת קיר</span></label>
+              <div class="wall-adjust" id="designer-wall-adjust" hidden>
+                <p>גררו את התמונה בהדמיה כדי למקם אותה. הגודל:</p>
+                <label class="visually-hidden-label" for="designer-wall-zoom">גודל תמונת הקיר</label>
+                <div class="wall-zoom-row">
+                  <button type="button" id="designer-wall-zoom-out" aria-label="הקטנת תמונת הקיר">−</button>
+                  <input type="range" id="designer-wall-zoom" min="50" max="300" step="5" value="100">
+                  <button type="button" id="designer-wall-zoom-in" aria-label="הגדלת תמונת הקיר">+</button>
+                </div>
+                <button type="button" class="btn-clear" id="designer-wall-reset">איפוס מיקום וגודל</button>
+              </div>
               <button type="button" class="btn-clear" id="designer-wall-remove" hidden>חזרה לקיר רגיל</button>
               <p id="designer-wall-status" role="status"></p>
             </div>
@@ -283,9 +293,10 @@
             </div>
             <div class="design-panel" id="design-step-2" hidden>
               <h3 tabindex="-1">הוסיפו מילים משלכם</h3>
-              <p>בחרו את העט, לחצו במקום הרצוי בקיר והקלידו. בתוך הדגם הכיתוב בולט ומחוץ לו הוא חרוט. גררו את הכיתוב כדי לשנות את מיקומו וסגנונו.</p>
-              <button type="button" class="btn btn-primary" id="designer-add-text" aria-pressed="false"><span aria-hidden="true">✎</span> מיקום כיתוב על הקיר</button>
-              <p>במקלדת, מקמו עם החצים ואשרו ב־Enter.</p>
+              <label class="text-field-label" for="designer-text-input">מה לכתוב?</label>
+              <input type="text" class="text-field" id="designer-text-input" placeholder="לדוגמה: אם אשכחך" maxlength="40" autocomplete="off" aria-describedby="designer-text-help">
+              <p class="text-field-help" id="designer-text-help">הכיתוב מופיע על הקיר בזמן ההקלדה. גררו אותו על הקיר כדי להזיז אותו: בתוך הדגם הוא בולט, ומחוץ לו חרוט. לחיצה על כיתוב בקיר פותחת אותו כאן לעריכה.</p>
+              <button type="button" class="btn-clear add-line-button" id="designer-add-line" disabled>+ הוספת שורה נוספת</button>
             </div>
             <div class="design-panel" id="design-step-3" hidden>
               <h3 tabindex="-1">בחרו מסגרת</h3>
@@ -306,12 +317,12 @@
                     aria-hidden="true" focusable="false">
                     <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
                   </svg><span>הורדת ההדמיה</span></button>
-                <button type="button" class="design-next" id="config-send">לקבלת הצעת מחיר</button>
               </div>
               <p id="quote-status" role="status" aria-live="polite"></p>
             </div>
             </div>
             <button type="button" class="design-next" id="design-next"><span></span></button>
+            <button type="button" class="design-next" id="config-send" hidden><span>לקבלת הצעת מחיר</span></button>
           </div>
 
           <p class="config-disclaimer">* כלי הדמיה חופשי לתכנון ראשוני בלבד. העבודה

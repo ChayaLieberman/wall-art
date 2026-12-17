@@ -208,6 +208,10 @@ const emptyHint = document.getElementById("designer-empty-hint");
 let zIndexCounter = 1000; // shape/frame are pinned to low z-indexes (up to 900 for the glass frame); everything else starts safely above the highest frame tier so text and paintings always render on top of any frame
 let activeLayerEl = null;
 let wallPhoto = null;
+// Wall photo placement: zoom is relative to "cover"; cx/cy is the photo centre as a fraction of the canvas.
+const WALL_DEFAULT_VIEW = { zoom: 1, cx: .5, cy: .5 };
+let wallView = { ...WALL_DEFAULT_VIEW };
+let wallSize = null;
 let frameLayerEl = null; // only one frame is ever on canvas; a new frame choice restyles it instead of adding another
 let currentTextStyle = "carve";
 let undoStack = [];
@@ -364,8 +368,7 @@ function createLayerShell(type, extraClass, innerEl, onResize, tierOrEditable) {
     editBtn.setAttribute("aria-label", "עריכת כיתוב");
     editBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      setActiveLayer(el);
-      enterEditMode(innerEl, true);
+      editTextInPanel(el);
     });
     el.appendChild(editBtn);
   }
@@ -487,7 +490,7 @@ function addText(text, style, geo) {
   inner.contentEditable = "false";
   inner.addEventListener("dblclick", (e) => {
     e.stopPropagation();
-    enterEditMode(inner, true);
+    editTextInPanel(el);
   });
   inner.addEventListener("blur", () => {
     inner.contentEditable = "false";
@@ -747,6 +750,7 @@ document.getElementById("designer-clear").addEventListener("click", () => {
   ++wallRequest;
   setWallPhoto(null);
   wallStatus.textContent = '';
+  bindTextField(null);
   scheduleDraftSave();
 });
 
@@ -776,14 +780,15 @@ function serializeLayer(el) {
 
 function serializeCanvas() {
   const layers = [...canvasEl.querySelectorAll(".layer")].map(serializeLayer);
-  if (wallPhoto) layers.unshift({ type: 'wall', src: wallPhoto });
+  if (wallPhoto) layers.unshift({ type: 'wall', src: wallPhoto, zoom: wallView.zoom, cx: wallView.cx, cy: wallView.cy });
   return layers;
 }
 
 function rebuildCanvas(state) {
   isRebuilding = true;
   clearCanvasLayers();
-  setWallPhoto(state?.find(layer => layer.type === 'wall')?.src || null);
+  const savedWall = state?.find(layer => layer.type === 'wall');
+  setWallPhoto(savedWall?.src || null, savedWall);
   (state || []).forEach((d) => {
     const geo = { left: d.left, top: d.top, width: d.width, height: d.height };
     if (d.type === "shape") addShape(d.kind, geo);
@@ -797,6 +802,7 @@ function rebuildCanvas(state) {
     else if (d.type === "frame") addFrame(d.kind, geo, true);
   });
   isRebuilding = false;
+  bindTextField(null);
   updateEmptyHint();
 }
 
@@ -841,9 +847,8 @@ async function exportDesignCanvas() {
     const photo = new Image();
     photo.src = wallPhoto;
     await photo.decode();
-    const cover = Math.max(outW / photo.width, outH / photo.height);
-    const width = photo.width * cover, height = photo.height * cover;
-    ctx.drawImage(photo, (outW - width) / 2, (outH - height) / 2, width, height);
+    const r = wallRect(outW, outH, { w: photo.width, h: photo.height });
+    ctx.drawImage(photo, r.left, r.top, r.w, r.h);
   }
 
   // Draw order matches the screen: glass frame above paintings, and text above everything.
@@ -891,7 +896,7 @@ async function exportDesignCanvas() {
         lines.forEach((line, i) => ctx.fillText(line, x + w / 2, startY + i * lineHeight));
         ctx.restore();
       } else {
-        ctx.fillStyle = "#9c968a";
+        ctx.fillStyle = "#6f695f";
         lines.forEach((line, i) => ctx.fillText(line, x + w / 2, startY + i * lineHeight));
       }
     } else if (type === "painting") {
@@ -928,7 +933,7 @@ async function exportDesignCanvas() {
         ctx.lineWidth = lineWidth;
         ctx.strokeRect(x + inset, y + inset, w - lineWidth, h - lineWidth);
       } else {
-        ctx.strokeStyle = "#9c968a";
+        ctx.strokeStyle = "#6f695f";
         ctx.lineWidth = lineWidth;
         ctx.strokeRect(x + inset, y + inset, w - lineWidth, h - lineWidth);
       }
@@ -1092,11 +1097,13 @@ document.querySelectorAll('[data-frame]').forEach(button => button.addEventListe
     frameLayerEl = null;
   } else addFrame(button.dataset.frame);
 })));
+// Hammer carving animation: disabled on request (code kept for later). Set to true to re-enable.
+const ENABLE_CARVING_ANIMATION = false;
 let stopCarving = () => {};
 let carvingSequence = 0;
 function animateShapeCarving(shape) {
   stopCarving();
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !shape?.isConnected) return;
+  if (!ENABLE_CARVING_ANIMATION || window.matchMedia('(prefers-reduced-motion: reduce)').matches || !shape?.isConnected) return;
   const wall = canvasEl.closest('.designer-wall-preview');
   if (!wall || !shape.animate) return;
   const wallBox = wall.getBoundingClientRect();
@@ -1227,11 +1234,143 @@ ensureFrameSpacing();
 const wallUpload = document.getElementById('designer-wall-upload');
 const wallRemove = document.getElementById('designer-wall-remove');
 const wallStatus = document.getElementById('designer-wall-status');
-function setWallPhoto(image) {
+const wallAdjust = document.getElementById('designer-wall-adjust');
+const wallZoom = document.getElementById('designer-wall-zoom');
+const WALL_ZOOM_MIN = .5, WALL_ZOOM_MAX = 3;
+let wallSizeRequest = 0;
+function setWallPhoto(image, view) {
   wallPhoto = image;
+  wallView = {
+    zoom: Number.isFinite(view?.zoom) ? view.zoom : WALL_DEFAULT_VIEW.zoom,
+    cx: Number.isFinite(view?.cx) ? view.cx : WALL_DEFAULT_VIEW.cx,
+    cy: Number.isFinite(view?.cy) ? view.cy : WALL_DEFAULT_VIEW.cy
+  };
+  wallSize = null;
   canvasEl.style.backgroundImage = image ? `url("${image}")` : '';
+  canvasEl.style.backgroundSize = '';
+  canvasEl.style.backgroundPosition = '';
+  canvasEl.style.backgroundRepeat = '';
   wallRemove.hidden = !image;
+  wallAdjust.hidden = !image;
+  updateWallMode();
+  if (!image) return;
+  const request = ++wallSizeRequest;
+  const probe = new Image();
+  probe.onload = () => {
+    if (request !== wallSizeRequest || wallPhoto !== image) return;
+    wallSize = { w: probe.naturalWidth, h: probe.naturalHeight };
+    renderWall();
+  };
+  probe.src = image;
 }
+// Where the photo sits in a box of cw × ch. It always covers the box when enlarged and stays inside it when shrunk.
+function wallRect(cw, ch, size = wallSize) {
+  const scale = Math.max(cw / size.w, ch / size.h) * wallView.zoom;
+  const w = size.w * scale, h = size.h * scale;
+  const clamp = (value, span, box) => Math.max(Math.min(0, box - span), Math.min(Math.max(0, box - span), value));
+  return { w, h, left: clamp(wallView.cx * cw - w / 2, w, cw), top: clamp(wallView.cy * ch - h / 2, h, ch) };
+}
+function renderWall() {
+  wallZoom.value = Math.round(wallView.zoom * 100);
+  const cw = canvasEl.clientWidth, ch = canvasEl.clientHeight;
+  if (!wallPhoto || !wallSize || !cw || !ch) return;
+  const r = wallRect(cw, ch);
+  wallView.cx = (r.left + r.w / 2) / cw;
+  wallView.cy = (r.top + r.h / 2) / ch;
+  canvasEl.style.backgroundSize = `${r.w}px ${r.h}px`;
+  canvasEl.style.backgroundPosition = `${r.left}px ${r.top}px`;
+  canvasEl.style.backgroundRepeat = 'no-repeat';
+}
+function updateWallMode() {
+  canvasEl.classList.toggle('moving-wall', Boolean(wallPhoto) && designStep === 0);
+}
+function setWallZoom(zoom) {
+  wallView.zoom = Math.max(WALL_ZOOM_MIN, Math.min(WALL_ZOOM_MAX, zoom));
+  renderWall();
+}
+function finishWallChange() {
+  scheduleDraftSave();
+}
+new ResizeObserver(() => renderWall()).observe(canvasEl);
+
+let wallZoomEditing = false;
+wallZoom.addEventListener('input', () => {
+  if (!wallZoomEditing) { pushUndo(); wallZoomEditing = true; }
+  setWallZoom(wallZoom.value / 100);
+});
+wallZoom.addEventListener('change', () => { wallZoomEditing = false; finishWallChange(); });
+[['designer-wall-zoom-in', 1.15], ['designer-wall-zoom-out', 1 / 1.15]].forEach(([id, factor]) => {
+  document.getElementById(id).addEventListener('click', () => {
+    pushUndo();
+    setWallZoom(wallView.zoom * factor);
+    finishWallChange();
+  });
+});
+document.getElementById('designer-wall-reset').addEventListener('click', () => {
+  pushUndo();
+  wallView = { ...WALL_DEFAULT_VIEW };
+  renderWall();
+  finishWallChange();
+});
+
+// In the wall step, dragging the preview moves the photo and pinching (or the mouse wheel) resizes it.
+const wallPointers = new Map();
+let wallGesture = null;
+function startWallGesture() {
+  const points = [...wallPointers.values()];
+  wallGesture = { cx: wallView.cx, cy: wallView.cy, zoom: wallView.zoom, x: points[0].x, y: points[0].y };
+  if (points.length > 1) wallGesture.distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y) || 1;
+}
+canvasEl.addEventListener('pointerdown', event => {
+  if (!canvasEl.classList.contains('moving-wall') || !wallSize) return;
+  event.preventDefault();
+  if (!wallPointers.size) pushUndo();
+  canvasEl.setPointerCapture(event.pointerId);
+  wallPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  startWallGesture();
+});
+canvasEl.addEventListener('pointermove', event => {
+  if (!wallPointers.has(event.pointerId) || !wallGesture) return;
+  wallPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  const points = [...wallPointers.values()];
+  if (points.length > 1 && wallGesture.distance) {
+    const distance = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
+    setWallZoom(wallGesture.zoom * distance / wallGesture.distance);
+    return;
+  }
+  wallView.cx = wallGesture.cx + (points[0].x - wallGesture.x) / canvasEl.clientWidth;
+  wallView.cy = wallGesture.cy + (points[0].y - wallGesture.y) / canvasEl.clientHeight;
+  renderWall();
+});
+function endWallPointer(event) {
+  if (!wallPointers.delete(event.pointerId)) return;
+  if (wallPointers.size) startWallGesture();
+  else { wallGesture = null; finishWallChange(); }
+}
+canvasEl.addEventListener('pointerup', endWallPointer);
+canvasEl.addEventListener('pointercancel', endWallPointer);
+let wallWheelTimer;
+canvasEl.addEventListener('wheel', event => {
+  if (!canvasEl.classList.contains('moving-wall') || !wallSize) return;
+  event.preventDefault();
+  if (!wallWheelTimer) pushUndo();
+  clearTimeout(wallWheelTimer);
+  wallWheelTimer = setTimeout(() => { wallWheelTimer = null; finishWallChange(); }, 400);
+  setWallZoom(wallView.zoom * (event.deltaY < 0 ? 1.08 : 1 / 1.08));
+}, { passive: false });
+canvasEl.addEventListener('keydown', event => {
+  if (event.target !== canvasEl || !canvasEl.classList.contains('moving-wall') || !wallSize) return;
+  const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!direction && !['+', '=', '-'].includes(event.key)) return;
+  event.preventDefault();
+  pushUndo();
+  if (direction) {
+    wallView.cx += direction[0] * .02;
+    wallView.cy += direction[1] * .02;
+    renderWall();
+  } else setWallZoom(wallView.zoom * (event.key === '-' ? 1 / 1.1 : 1.1));
+  finishWallChange();
+});
 let wallRequest = 0;
 wallUpload.addEventListener('change', async () => {
   const file = wallUpload.files[0];
@@ -1284,7 +1423,7 @@ let lastVisitedStep = 0;
 function showDesignStep(index, focusHeading = true) {
   designStep = index;
   lastVisitedStep = Math.max(lastVisitedStep, index);
-  setPenPlacement(false);
+  updateWallMode();
   stepButtons.forEach((button, step) => {
     button.disabled = step > lastVisitedStep;
     if (step === index) button.setAttribute('aria-current', 'step');
@@ -1292,6 +1431,7 @@ function showDesignStep(index, focusHeading = true) {
     document.getElementById(button.getAttribute('aria-controls')).hidden = step !== index;
   });
   nextDesignStep.hidden = index === stepButtons.length - 1;
+  document.getElementById('config-send').hidden = index !== stepButtons.length - 1;
   nextDesignStep.firstElementChild.textContent = nextLabels[index] || '';
   if (focusHeading) document.querySelector(`#design-step-${index} h3`).focus();
 }
@@ -1300,56 +1440,99 @@ nextDesignStep.addEventListener('click', () => {
   if (designStep < stepButtons.length - 1) showDesignStep(designStep + 1);
 });
 
-const penButton = document.getElementById('designer-add-text');
-let penPoint;
-function setPenPlacement(enabled) {
-  penButton.setAttribute('aria-pressed', String(enabled));
-  canvasEl.classList.toggle('placing-text', enabled);
-  if (enabled) movePen(canvasEl.clientWidth / 2, canvasEl.clientHeight / 2);
-}
-function movePen(x, y) {
-  penPoint = {
-    x: Math.max(0, Math.min(canvasEl.clientWidth, x)),
-    y: Math.max(0, Math.min(canvasEl.clientHeight, y))
-  };
-  canvasEl.style.setProperty('--pen-x', penPoint.x + 'px');
-  canvasEl.style.setProperty('--pen-y', penPoint.y + 'px');
-}
-canvasEl.addEventListener('pointermove', event => {
-  if (!canvasEl.classList.contains('placing-text') || event.pointerType === 'touch') return;
-  const bounds = canvasEl.getBoundingClientRect();
-  movePen(event.clientX - bounds.left, event.clientY - bounds.top);
-});
-function placeText(x, y) {
-  const height = Math.min(canvasEl.clientHeight, Math.max(40, canvasEl.clientHeight * .11));
-  const width = Math.min(canvasEl.clientWidth * .5, height * 4.06);
-  const layer = addText('', textStyleAt(x, y), { left: x - width / 2, top: y - height / 2, width, height });
-  setPenPlacement(false);
-  setActiveLayer(layer);
-  enterEditMode(layer.querySelector('.layer-text'), false);
-}
-penButton.addEventListener('click', () => {
-  const enabled = penButton.getAttribute('aria-pressed') !== 'true';
-  setPenPlacement(enabled);
-  if (enabled) canvasEl.focus();
-});
-canvasEl.addEventListener('click', event => {
-  if (!canvasEl.classList.contains('placing-text')) return;
-  const bounds = canvasEl.getBoundingClientRect();
-  placeText(event.clientX - bounds.left, event.clientY - bounds.top);
-});
 const arrowMoves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-canvasEl.addEventListener('keydown', event => {
-  if (event.target !== canvasEl || !canvasEl.classList.contains('placing-text')) return;
-  const direction = arrowMoves[event.key];
-  if (direction) movePen(penPoint.x + direction[0] * 12, penPoint.y + direction[1] * 12);
-  else if (event.key === 'Enter') placeText(penPoint.x, penPoint.y);
-  else if (event.key === 'Escape') {
-    setPenPlacement(false);
-    penButton.focus();
-  } else return;
-  event.preventDefault();
+
+// ---- Text: typed in the panel field, shown live on the wall, moved by dragging ----
+const textInput = document.getElementById('designer-text-input');
+const addLineButton = document.getElementById('designer-add-line');
+let editingTextLayer = null;
+let textTyping = false;
+const textMeasure = document.createElement('canvas').getContext('2d');
+// Keep the text box as wide as its words, centred where it was.
+function fitTextLayer(layer) {
+  const inner = layer.querySelector('.layer-text');
+  const fontSize = parseFloat(inner.style.fontSize) || 24;
+  textMeasure.font = `700 ${fontSize}px "David Libre", "Frank Ruhl Libre", serif`;
+  const height = layer.offsetHeight;
+  const width = Math.min(canvasEl.clientWidth, Math.max(height * 1.5, textMeasure.measureText(inner.textContent).width + fontSize));
+  const centre = parseFloat(layer.style.left) + layer.offsetWidth / 2;
+  layer.style.width = width + 'px';
+  layer.style.left = Math.max(0, Math.min(canvasEl.clientWidth - width, centre - width / 2)) + 'px';
+}
+// A new line goes under the last line of text, or under the model (above it if there is no room).
+function newTextGeometry() {
+  const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
+  const height = Math.max(40, h * .11);
+  const lines = [...canvasEl.querySelectorAll('.layer[data-type="text"]')].filter(layer => layer !== editingTextLayer);
+  const last = lines[lines.length - 1];
+  const base = canvasEl.querySelector('.layer[data-type="frame"]') || canvasEl.querySelector('.layer[data-type="shape"]');
+  let top = (h - height) / 2;
+  if (last) top = parseFloat(last.style.top) + last.offsetHeight + 4;
+  else if (base) {
+    const baseTop = parseFloat(base.style.top), baseBottom = baseTop + base.offsetHeight;
+    if (baseBottom + 8 + height <= h) top = baseBottom + 8;
+    else if (baseTop - 8 - height >= 0) top = baseTop - 8 - height;
+    else top = baseTop + (base.offsetHeight - height) / 2;
+  }
+  top = Math.max(0, Math.min(h - height, top));
+  return { left: w / 4, top, width: w / 2, height };
+}
+function bindTextField(layer) {
+  editingTextLayer = layer;
+  textInput.value = layer ? layer.querySelector('.layer-text').textContent : '';
+  textTyping = false;
+  addLineButton.disabled = !textInput.value.trim();
+}
+function editTextInPanel(layer) {
+  if (designStep !== 2) showDesignStep(2, false);
+  setActiveLayer(layer);
+  bindTextField(layer);
+  textInput.focus();
+}
+textInput.addEventListener('input', () => {
+  if (!textTyping) { pushUndo(); textTyping = true; }
+  const text = textInput.value;
+  if (editingTextLayer && !editingTextLayer.isConnected) editingTextLayer = null;
+  isRebuilding = true;
+  try {
+    if (!text.trim()) {
+      if (editingTextLayer) {
+        if (editingTextLayer === activeLayerEl) activeLayerEl = null;
+        editingTextLayer.remove();
+        editingTextLayer = null;
+      }
+    } else {
+      if (!editingTextLayer) {
+        editingTextLayer = addText('', 'carve', newTextGeometry());
+        setActiveLayer(editingTextLayer);
+      }
+      editingTextLayer.querySelector('.layer-text').textContent = text;
+      fitTextLayer(editingTextLayer);
+      updateTextRelief(editingTextLayer);
+    }
+  } finally { isRebuilding = false; }
+  addLineButton.disabled = !text.trim();
+  updateEmptyHint();
+  scheduleDraftSave();
 });
+textInput.addEventListener('change', () => { textTyping = false; });
+textInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); textInput.blur(); }
+});
+addLineButton.addEventListener('click', () => {
+  bindTextField(null);
+  setActiveLayer(null);
+  textInput.focus();
+});
+// Choosing a line on the wall loads it into the field.
+canvasEl.addEventListener('pointerdown', event => {
+  const layer = event.target.closest?.('.layer[data-type="text"]');
+  if (layer && !event.target.closest('.layer-del')) bindTextField(layer);
+});
+canvasEl.addEventListener('focusin', event => {
+  if (event.target.matches?.('.layer[data-type="text"]')) bindTextField(event.target);
+});
+
 showDesignStep(0, false);
 
 (function loadDraftOnStart() {

@@ -831,7 +831,7 @@ img {
 }
 
 .layer-text.style-carve {
-  color: #9c968a;
+  color: #6f695f;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3), -0.5px -0.5px 0 rgba(255, 255, 255, 0.4);
 }
 
@@ -863,7 +863,7 @@ img {
 }
 
 .layer-frame.frame-carve {
-  border: 4px solid #9c968a;
+  border: 4px solid #6f695f;
 }
 
 .layer-frame.frame-led {
@@ -1446,7 +1446,7 @@ img {
 .frame-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 8px; }
 .frame-swatch { display: block; width: 42px; height: 36px; margin: 2px auto 12px; background: #eeeae2; }
 .swatch-none { border: 1px dashed #aaa99f; }
-.swatch-carve { border: 3px solid #9c968a; }
+.swatch-carve { border: 3px solid #6f695f; }
 .swatch-led { border: 3px solid #e9ce8e; box-shadow: 0 0 6px #e9ce8e; }
 .swatch-cornice { border: 5px ridge #dfdcd3; }
 .swatch-glass { border: 1px solid #9ba5a7; background: linear-gradient(135deg,rgba(255,255,255,.9),rgba(203,220,224,.35)); box-shadow: 0 2px 4px rgba(0,0,0,.12); }
@@ -2984,3 +2984,111 @@ body.video-open { overflow: hidden; }
     border-block-start: 1px solid #ded2c0;
   }
 }
+
+/* Wall photo: move by dragging the preview and resize in the "start" step. */
+#designer-canvas.moving-wall { cursor: grab; touch-action: none; }
+#designer-canvas.moving-wall:active { cursor: grabbing; }
+#designer-canvas.moving-wall .layer { pointer-events: none; }
+.wall-adjust { margin-block: 14px; display: grid; gap: 8px; }
+.wall-adjust p { margin: 0; }
+.wall-adjust label { font-weight: 600; color: #57432e; }
+.wall-zoom-row { display: flex; align-items: center; gap: 10px; }
+.wall-zoom-row input[type="range"] { flex: 1; min-width: 0; accent-color: #89673e; height: 44px; }
+.wall-zoom-row button {
+  min-width: 44px; min-height: 44px; border: 1px solid #ccb593; border-radius: 8px;
+  background: #fcf8f1; color: #57432e; font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.wall-zoom-row button:hover { background: #eadcc7; }
+.wall-zoom-row button:focus-visible { outline: 2px solid #89673e; outline-offset: 3px; }
+.wall-adjust #designer-wall-reset { justify-self: start; }
+
+/* Text step: the words are typed in a field and appear live on the wall. */
+.text-field-label { display: block; margin-top: 6px; font-weight: 700; color: #57432e; }
+.text-field {
+  display: block; width: 100%; min-height: 48px; margin-top: 8px; padding: 10px 14px;
+  border: 1px solid #ccb593; border-radius: 8px; background: #fffdf9; color: #3f3122;
+  font: 700 1.15rem "David Libre", "Frank Ruhl Libre", serif;
+}
+.text-field::placeholder { color: #a8957c; font-weight: 400; }
+.text-field:focus { outline: 2px solid #89673e; outline-offset: 2px; border-color: #89673e; }
+.design-panel .text-field-help { margin: 20px 0 6px; font-size: .92rem; color: #6b5843; }
+.add-line-button { min-height: 44px; padding-inline: 0; }
+.add-line-button:disabled { opacity: .45; cursor: default; text-decoration: none; }
+
+/* "Download the preview": a soft warm pill, easy to spot without a hard outline. */
+#customize .design-finish #config-save {
+  min-height: 46px; padding: 8px 20px; gap: 9px;
+  border: 0; border-radius: 999px;
+  background: #efe2cf; color: #5a4029;
+  font-size: 1rem; font-weight: 700; text-decoration: none;
+  box-shadow: none;
+  transition: background-color .2s ease, color .2s ease;
+}
+#customize .design-finish #config-save:hover { background: #e4d2b8; color: #45301d; }
+#customize .design-finish #config-save:focus-visible { outline: 2px solid #89673e; outline-offset: 3px; }
+#customize .design-finish #config-save svg { width: 20px; height: 20px; stroke-width: 2; }
+
+/* Frame choices: all four side by side, on every screen size. */
+#customize .design-panel .frame-options { max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+#customize .design-panel .frame-option { min-width: 0; padding: 10px 6px; line-height: 1.25; text-align: center; }
+@media (max-width: 540px) {
+  #customize .design-panel .frame-options { gap: 5px; }
+  #customize .design-panel .frame-option { padding: 8px 3px; font-size: .78rem; }
+  #customize .design-panel .frame-swatch { width: 34px; height: 30px; margin-bottom: 8px; }
+}
+
+/* "Continue" arrows and the final "get a quote" arrow: one look, one place, on every step. */
+#customize .designer-controls > .design-next {
+  width: max-content; min-width: 0; min-height: 48px;
+  margin-inline-start: 0; margin-inline-end: 16px;
+  padding: 10px 22px 10px 14px; padding-inline: 14px 22px;
+  justify-content: space-between; justify-self: end;
+  border: 0; border-inline-start: 1px solid currentColor; border-block-end: 1px solid currentColor; border-radius: 0;
+  background: transparent; color: #45382e; box-shadow: none;
+  font: inherit; font-weight: 700; font-size: inherit; line-height: inherit;
+}
+#customize .designer-controls > .design-next:hover { background: transparent; color: #895631; }
+#customize .designer-controls > #config-send:disabled { opacity: .65; cursor: wait; }
+
+/* Fixed designer size: the wall preview sets the height, the options column never grows it,
+   and the "continue" / "get a quote" arrow is always at the bottom-left of the options. */
+#customize .designer-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  contain: size;
+  min-height: 0;
+  overflow: hidden;
+}
+#customize .designer-controls > .design-steps { flex: none; }
+#customize .designer-controls > .design-panel:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: 4px;
+}
+#customize .designer-controls > .design-next {
+  flex: none;
+  align-self: flex-end;
+  margin-block-start: auto;
+}
+@media (max-width: 760px) {
+  /* Phone: the preview stays on top and the options fill the rest of the screen at a fixed height. */
+  #customize .designer-controls {
+    contain: none;
+    height: max(360px, calc(100svh - 76px - clamp(155px, 34svh, 300px)));
+  }
+}
+
+/* Wall step: tight spacing so the photo controls fit without scrolling. */
+#customize #design-step-0 > p { margin-block-end: 6px; }
+#customize #design-step-0 .design-file { margin-block: 0; }
+#customize #design-step-0 .wall-adjust { margin-block: 2px 0; gap: 4px; }
+#customize #design-step-0 .wall-adjust p { margin: 0; font-size: .9rem; }
+#customize #design-step-0 .wall-zoom-row input[type="range"] { height: 36px; }
+#customize #design-step-0 .wall-zoom-row button { min-height: 40px; min-width: 40px; }
+#customize #design-step-0 .btn-clear { min-height: 36px; padding-block: 4px; }
+#customize #design-step-0 #designer-wall-status { margin: 0; font-size: .88rem; }
+#customize #design-step-0 #designer-wall-status:empty { display: none; }
+.visually-hidden-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
