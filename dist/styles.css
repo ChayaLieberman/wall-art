@@ -3012,8 +3012,17 @@ body.video-open { overflow: hidden; }
 .text-field::placeholder { color: #a8957c; font-weight: 400; }
 .text-field:focus { outline: 2px solid #89673e; outline-offset: 2px; border-color: #89673e; }
 .design-panel .text-field-help { margin: 20px 0 6px; font-size: .92rem; color: #6b5843; }
-.add-line-button { min-height: 44px; padding-inline: 0; }
-.add-line-button:disabled { opacity: .45; cursor: default; text-decoration: none; }
+#customize .design-panel .add-line-button {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 46px; margin-top: 4px; padding: 8px 20px;
+  border: 0; border-radius: 999px;
+  background: #e9d8bf; color: #4a3423;
+  font-size: 1rem; font-weight: 700; text-decoration: none;
+  cursor: pointer; transition: background-color .2s ease, color .2s ease;
+}
+#customize .design-panel .add-line-button:hover:not(:disabled) { background: #dcc5a4; color: #3a2817; }
+#customize .design-panel .add-line-button:focus-visible { outline: 2px solid #89673e; outline-offset: 3px; }
+#customize .design-panel .add-line-button:disabled { background: #f1e8db; color: #9a8b78; cursor: default; }
 
 /* "Download the preview": a soft warm pill, easy to spot without a hard outline. */
 #customize .design-finish #config-save {

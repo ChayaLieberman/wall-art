@@ -1470,7 +1470,7 @@ function newTextGeometry() {
   if (last) top = parseFloat(last.style.top) + last.offsetHeight + 4;
   else if (base) {
     const baseTop = parseFloat(base.style.top), baseBottom = baseTop + base.offsetHeight;
-    if (baseBottom + 8 + height <= h) top = baseBottom + 8;
+    if (baseBottom + 30 + height <= h) top = baseBottom + 30;
     else if (baseTop - 8 - height >= 0) top = baseTop - 8 - height;
     else top = baseTop + (base.offsetHeight - height) / 2;
   }
